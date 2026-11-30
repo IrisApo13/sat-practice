@@ -274,6 +274,12 @@ def main():
         return rebuild(conn)
 
     have = {r[0] for r in conn.execute("SELECT id FROM questions")}
+
+    # Used by the double-click starters: skip the network entirely once a
+    # download has finished, but pick it back up if an earlier one was cut off.
+    if "--if-needed" in sys.argv and download_finished(conn):
+        return 0
+
     print(f"database: {DB_PATH}")
     print(f"already stored: {len(have)} questions\n")
 
@@ -313,8 +319,9 @@ def main():
     print(f"\n{len(todo)} questions to download\n")
     if not todo:
         print("nothing to do.")
+        mark_finished(conn)
         summary(conn)
-        return
+        return 0
 
     failures = []
     done = 0
@@ -344,8 +351,27 @@ def main():
         print(f"\n{len(failures)} failed:")
         for qid, err in failures[:15]:
             print(f"  {qid}: {err}")
+    else:
+        mark_finished(conn)
 
     summary(conn)
+    return 1 if failures else 0
+
+
+def download_finished(conn):
+    conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
+    return conn.execute(
+        "SELECT 1 FROM meta WHERE key = 'download_finished_at'"
+    ).fetchone() is not None
+
+
+def mark_finished(conn):
+    conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
+    conn.execute(
+        "INSERT OR REPLACE INTO meta (key, value) VALUES ('download_finished_at', ?)",
+        (str(int(time.time())),),
+    )
+    conn.commit()
 
 
 def summary(conn):

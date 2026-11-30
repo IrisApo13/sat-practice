@@ -24,6 +24,11 @@ DB_PATH = ROOT / "sat.db"
 WEB = ROOT / "web"
 PORT = 8712
 
+# Windows reads these from the registry, where .js is sometimes text/plain.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("text/html", ".html")
+
 SECTION_NAMES = {"rw": "Reading and Writing", "math": "Math"}
 DIFFICULTY_NAMES = {"E": "Easy", "M": "Medium", "H": "Hard"}
 # Domain order as it appears on the real test.

@@ -1,5 +1,8 @@
 # SAT Practice
 
+> **New here? Follow [HOW-TO-INSTALL.md](HOW-TO-INSTALL.md)** for step-by-step
+> setup on a Mac or Windows laptop. No coding needed.
+
 A local practice app built on the College Board Educator Question Bank, with the
 one thing the real site is missing: it remembers what you've already done.
 
@@ -8,7 +11,12 @@ transfers to test day.
 
 ## Setting it up
 
-You need Python 3 (macOS will offer to install it the first time you run
+The easy way is in [HOW-TO-INSTALL.md](HOW-TO-INSTALL.md): download the ZIP
+and double-click **Start SAT Practice.command** (Mac) or **Start SAT Practice
+(Windows).bat**. The first run downloads the question bank; after that it just
+starts the app.
+
+From a terminal instead, you need Python 3 (macOS will offer to install it the first time you run
 `python3`). There is nothing else to install.
 
 ```sh
@@ -96,14 +104,10 @@ them. A missed question drops out of the missed set once you get it right.
 
 Active questions are excluded, exactly as the "Exclude Active Questions"
 checkbox on the College Board site does it — the bank publishes the list of
-live item IDs and anything on it is skipped. That takes 3,714 questions down
-to **1,686 practicable ones**:
-
-| Section | Questions |
-|---|---|
-| Reading and Writing | 746 |
-| Math | 940 |
-| **Total** | **1,686** |
+live item IDs and anything on it is skipped. As of November 2026 that leaves
+about **2,100 practicable questions** (roughly 940 Reading and Writing and
+1,160 Math). College Board adds questions over time; re-running `scrape.py`
+picks up new ones.
 
 Six legacy Math questions were dropped because they state their answer only as
 an image, so they can't be auto-graded — serving them would break the tracking
@@ -140,8 +144,11 @@ deliberately.
 | File | What it does |
 |---|---|
 | `scrape.py` | Downloads the bank into `sat.db`. Re-run any time to pick up new questions; already-stored ones are skipped. |
+| `scrape.py --if-needed` | Downloads only if no download has finished yet (or one was cut off); otherwise exits at once. The Start files use this. |
 | `scrape.py --rebuild` | Re-parses stored questions from their saved raw payloads. Use after changing parsing logic — no re-downloading. |
 | `server.py` | The local app server. |
+| `Start SAT Practice.command` / `Start SAT Practice (Windows).bat` | Double-click starters: download the bank if needed, then run the server. |
+| `HOW-TO-INSTALL.md` | Beginner setup guide. |
 | `web/` | Front end (`index.html`, `styles.css`, `app.js`). |
 | `sat.db` | Questions **and** your practice history. This is the file to back up. Not in git. |
 
