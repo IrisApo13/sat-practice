@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAT Practice</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<!-- ============================ setup flow ============================ -->
+<div id="setup" class="setup">
+  <header class="setup-bar">
+    <div class="brand">SAT Practice</div>
+    <nav>
+      <button class="link-btn" data-goto="home">Practice</button>
+      <button class="link-btn" data-goto="stats">Progress</button>
+    </nav>
+  </header>
+
+  <main class="setup-body">
+    <!-- step 1: section -->
+    <section class="step" id="step-section">
+      <div class="resume-banner hidden" id="resume-banner">
+        <div class="resume-text">
+          <strong>You have an unfinished set.</strong>
+          <span id="resume-detail"></span>
+        </div>
+        <button class="pill ghost" id="resume-discard">Discard</button>
+        <button class="pill" id="resume-go">Resume</button>
+      </div>
+      <p class="crumb">Step 1 of 3</p>
+      <h1>What are you practicing?</h1>
+      <div class="card-row">
+        <button class="big-card" data-section="rw">
+          <span class="card-title">Reading and Writing</span>
+          <span class="card-sub" id="rw-sub"></span>
+        </button>
+        <button class="big-card" data-section="math">
+          <span class="card-title">Math</span>
+          <span class="card-sub" id="math-sub"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- step 2: domain -->
+    <section class="step hidden" id="step-domain">
+      <p class="crumb"><button class="back-link" data-goto="home">&larr; Back</button> Step 2 of 3</p>
+      <h1 id="domain-title"></h1>
+      <div class="card-grid" id="domain-cards"></div>
+    </section>
+
+    <!-- step 3: difficulty + options -->
+    <section class="step hidden" id="step-difficulty">
+      <p class="crumb"><button class="back-link" data-goto="domain">&larr; Back</button> Step 3 of 3</p>
+      <h1 id="difficulty-title"></h1>
+      <div class="card-grid diff-grid" id="difficulty-cards"></div>
+
+      <div class="options">
+        <div class="opt">
+          <label for="opt-count">How many questions</label>
+          <select id="opt-count">
+            <option>5</option><option selected>10</option><option>15</option>
+            <option>20</option><option>27</option><option>44</option>
+          </select>
+        </div>
+        <div class="opt">
+          <label for="opt-mode">Which questions</label>
+          <select id="opt-mode">
+            <option value="new">Ones I haven't seen</option>
+            <option value="wrong">Ones I got wrong</option>
+            <option value="all">Any (unseen first)</option>
+          </select>
+        </div>
+        <div class="opt grow">
+          <span class="pool-note" id="pool-note"></span>
+        </div>
+        <button class="primary big" id="start-btn" disabled>Start</button>
+      </div>
+    </section>
+
+    <!-- questions with a graph or table (R&W only) -->
+    <section class="step hidden" id="step-figures">
+      <p class="crumb"><button class="back-link" data-goto="domain">&larr; Back</button> Step 3 of 3</p>
+      <h1>Graph and table questions</h1>
+      <p class="step-lede">Reading and Writing questions that include a graph or a table. Practice all of them, or only the ones you got wrong the last time you answered them. A missed question leaves the missed set once you get it right.</p>
+      <div class="card-grid" id="figure-cards"></div>
+
+      <div class="options">
+        <div class="opt">
+          <label for="fig-count">How many questions</label>
+          <select id="fig-count">
+            <option>5</option><option>10</option><option>15</option>
+            <option>20</option><option value="60" selected>All</option>
+          </select>
+        </div>
+        <div class="opt">
+          <label for="fig-mode">Which questions</label>
+          <select id="fig-mode">
+            <option value="all">All of them</option>
+            <option value="wrong">Ones I got wrong</option>
+          </select>
+        </div>
+        <div class="opt grow">
+          <span class="pool-note" id="fig-note"></span>
+        </div>
+        <button class="primary big" id="fig-start" disabled>Start</button>
+      </div>
+    </section>
+
+    <!-- progress dashboard -->
+    <section class="step hidden" id="step-stats">
+      <h1>Your progress</h1>
+      <div id="stats-body"></div>
+    </section>
+  </main>
+</div>
+
+<!-- ============================ test interface ============================ -->
+<div id="test" class="test hidden">
+  <header class="tb-header">
+    <div class="tb-left">
+      <div class="tb-title" id="tb-title"></div>
+      <button class="tb-directions" id="btn-directions">Directions <span class="caret">&#9662;</span></button>
+    </div>
+    <div class="tb-center">
+      <div class="tb-timer" id="tb-timer">00:00</div>
+      <button class="tb-hide" id="btn-hide-timer">Hide</button>
+    </div>
+    <div class="tb-right">
+      <button class="tb-tool" id="btn-reference">
+        <span class="tool-glyph">&#8730;</span><span>Reference</span>
+      </button>
+      <button class="tb-tool" id="btn-quit">
+        <span class="tool-glyph">&#9776;</span><span>Exit</span>
+      </button>
+    </div>
+  </header>
+  <div class="tb-rule"></div>
+
+  <main class="tb-body" id="tb-body">
+    <section class="pane pane-left" id="pane-stimulus">
+      <div class="pane-inner" id="stimulus-content"></div>
+    </section>
+    <div class="pane-divider" id="pane-divider"></div>
+    <section class="pane pane-right" id="pane-question">
+      <div class="pane-inner">
+        <div class="q-header">
+          <span class="q-num" id="q-num">1</span>
+          <button class="q-mark" id="btn-mark">
+            <span class="flag">&#9873;</span><span>Mark for Review</span>
+          </button>
+          <span class="q-spacer"></span>
+          <button class="q-crossout" id="btn-crossout" title="Cross out answer choices">
+            <span class="abc">ABC</span>
+          </button>
+        </div>
+        <div class="q-stem" id="q-stem"></div>
+        <div class="q-choices" id="q-choices"></div>
+        <div class="q-spr hidden" id="q-spr">
+          <input type="text" id="spr-input" autocomplete="off" spellcheck="false"
+                 placeholder="Type your answer">
+          <div class="spr-preview" id="spr-preview">Answer preview:</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="tb-footer">
+    <div class="tb-name" id="tb-name">Practice</div>
+    <button class="tb-navbtn" id="btn-nav">
+      <span id="nav-label">Question 1 of 10</span> <span class="caret">&#9652;</span>
+    </button>
+    <div class="tb-actions">
+      <button class="pill ghost" id="btn-back">Back</button>
+      <button class="pill" id="btn-next">Next</button>
+    </div>
+  </footer>
+
+  <!-- question navigator popup -->
+  <div class="nav-pop hidden" id="nav-pop">
+    <div class="nav-pop-head" id="nav-pop-head"></div>
+    <div class="nav-legend">
+      <span><i class="lg current"></i> Current</span>
+      <span><i class="lg answered"></i> Answered</span>
+      <span><i class="lg unanswered"></i> Unanswered</span>
+      <span><i class="lg flagged">&#9873;</i> For Review</span>
+    </div>
+    <div class="nav-grid" id="nav-grid"></div>
+    <div class="nav-pop-foot">
+      <button class="pill ghost" id="btn-goreview">Go to Review Page</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ results ============================ -->
+<div id="results" class="results hidden">
+  <header class="setup-bar">
+    <div class="brand">Session results</div>
+    <nav>
+      <button class="link-btn" data-goto="home">New practice set</button>
+      <button class="link-btn" data-goto="stats">Progress</button>
+    </nav>
+  </header>
+  <main class="setup-body">
+    <div id="results-summary"></div>
+    <div id="results-list"></div>
+  </main>
+</div>
+
+<!-- ============================ modals ============================ -->
+<div class="modal-backdrop hidden" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modal-title"></h2>
+      <button class="modal-close" id="modal-close">&times;</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

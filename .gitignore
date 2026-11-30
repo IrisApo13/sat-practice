@@ -1,0 +1,10 @@
+# The question bank and your practice history -- each person builds their own
+# with `python3 scrape.py`. Never commit it: the questions are College Board's.
+sat.db
+sat.db-journal
+sat.db-wal
+sat.db-shm
+
+__pycache__/
+.DS_Store
+.backup-*/
