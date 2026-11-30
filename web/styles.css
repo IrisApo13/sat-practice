@@ -82,6 +82,8 @@ button { font: inherit; cursor: pointer; }
   transition: border-color .12s, transform .12s;
 }
 .big-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+.new-card { width: 100%; margin-top: 20px; border-color: var(--ink); }
+.new-card.hidden { display: none; }
 .card-title { font-size: 1.35rem; font-weight: 700; }
 .card-sub { color: var(--muted); font-size: .95rem; }
 

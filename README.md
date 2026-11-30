@@ -91,6 +91,14 @@ card on its domain screen. Pick **Graphs** or **Tables**, then practice
 either all of them or only the ones you got wrong the last time you answered
 them. A missed question drops out of the missed set once you get it right.
 
+### NEW questions
+
+The newest batch College Board released (currently **November 2026**) gets its
+own **NEW questions** card on the home screen, with the same sections, domains,
+difficulties and graph/table sets inside it, and is kept out of the regular
+sections so it's clear what's new. To fold it back in, or point it at a later
+batch, change `NEW_BATCH_LABEL` / `NEW_BATCH_SINCE` at the top of `server.py`.
+
 ### Leaving a set
 
 - **Finish** (on the last question) or **Go to Review** grades the set and

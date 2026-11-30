@@ -26,6 +26,7 @@ const state = {
   domain: null,
   difficulty: null,
   figure: null,      // "graph" | "table" when practising figure questions
+  scope: "old",      // "new" inside the NEW questions card, else "old"
   session: null,     // { id, questions, answers, struck, marked, times }
   index: 0,
   questionEnteredAt: 0,
@@ -56,18 +57,20 @@ function showScreen(name) {
 }
 
 function showStep(step) {
-  ["section", "domain", "difficulty", "figures", "stats"].forEach((s) =>
+  ["section", "new", "domain", "difficulty", "figures", "stats"].forEach((s) =>
     $(`#step-${s}`).classList.toggle("hidden", s !== step)
   );
   showScreen("setup");
   window.scrollTo(0, 0);
 }
 
-function bucketsFor(section, domain) {
+function bucketsFor(section, domain, scope = state.scope) {
   return state.catalog.buckets.filter(
-    (b) => b.section === section && (!domain || b.domain_cd === domain)
+    (b) => b.batch === scope && b.section === section && (!domain || b.domain_cd === domain)
   );
 }
+
+const scopePrefix = () => (state.scope === "new" ? "NEW · " : "");
 
 function sum(list, key) {
   return list.reduce((acc, b) => acc + b[key], 0);
@@ -83,17 +86,26 @@ function progressBar(list) {
 async function loadCatalog() {
   state.catalog = await api("/api/catalog");
   for (const section of ["rw", "math"]) {
-    const list = bucketsFor(section);
-    const done = sum(list, "attempted");
-    $(`#${section}-sub`).textContent =
-      `${sum(list, "total")} questions · ${done} attempted`;
+    for (const scope of ["old", "new"]) {
+      const list = bucketsFor(section, null, scope);
+      const id = scope === "new" ? `#new-${section}-sub` : `#${section}-sub`;
+      $(id).textContent = `${sum(list, "total")} questions · ${sum(list, "attempted")} attempted`;
+    }
   }
+  const fresh = state.catalog.buckets.filter((b) => b.batch === "new");
+  const label = state.catalog.new_batch;
+  $("#new-card").classList.toggle("hidden", !label || !fresh.length);
+  $("#new-sub").textContent =
+    `${label} batch · ${sum(fresh, "total")} questions · ${sum(fresh, "attempted")} attempted`;
+  $("#new-lede").textContent =
+    `The ${label} batch of questions College Board added to the question bank. ` +
+    `They're kept here, out of the regular sections, so you can tell them apart.`;
 }
 
 function renderDomains() {
   const section = state.section;
   $("#domain-title").textContent =
-    `${state.catalog.sections[section]} — choose a content domain`;
+    `${scopePrefix()}${state.catalog.sections[section]} — choose a content domain`;
 
   const domains = [];
   for (const b of bucketsFor(section)) {
@@ -132,7 +144,7 @@ function renderDomains() {
     </button>`);
 
   if (section === "rw") {
-    const { graph, table } = state.catalog.figures;
+    const { graph, table } = state.catalog.figures[state.scope];
     cards.push(`
       <button class="pick pick-figures" data-figures="1">
         <span class="pick-name">Graph and table questions</span>
@@ -168,7 +180,7 @@ function renderDifficulties() {
     state.domain === "all"
       ? "All domains"
       : bucketsFor(state.section, state.domain)[0].domain;
-  $("#difficulty-title").textContent = `${label} — choose a difficulty`;
+  $("#difficulty-title").textContent = `${scopePrefix()}${label} — choose a difficulty`;
 
   const opts = ["E", "M", "H", "all"];
   $("#difficulty-cards").innerHTML = opts
@@ -221,7 +233,8 @@ function updatePoolNote() {
 const FIGURE_NAME = { graph: "Graphs", table: "Tables" };
 
 function renderFigures() {
-  const figs = state.catalog.figures;
+  const figs = state.catalog.figures[state.scope];
+  $("#figures-title").textContent = `${scopePrefix()}Graph and table questions`;
   const missedOnly = $("#fig-mode").value === "wrong";
   if (state.figure && missedOnly && !figs[state.figure].wrong) state.figure = null;
   $("#figure-cards").innerHTML = ["graph", "table"]
@@ -278,6 +291,7 @@ async function startSession() {
           domain_cd: "all",
           difficulty: "all",
           figure: state.figure,
+          batch: state.scope,
           mode: $("#fig-mode").value,
           count: parseInt($("#fig-count").value, 10),
         }
@@ -285,6 +299,7 @@ async function startSession() {
           section: state.section,
           domain_cd: state.domain,
           difficulty: state.difficulty,
+          batch: state.scope,
           mode: $("#opt-mode").value,
           count: parseInt($("#opt-count").value, 10),
         });
@@ -481,7 +496,7 @@ function saveInProgress() {
   const snapshot = {
     v: 1,
     context: { section: state.section, domain: state.domain,
-               difficulty: state.difficulty, figure: state.figure },
+               difficulty: state.difficulty, figure: state.figure, scope: state.scope },
     session: {
       id: s.id,
       questions: s.questions,
@@ -512,7 +527,7 @@ function clearInProgress() {
 }
 
 function restoreInProgress(snap) {
-  Object.assign(state, snap.context);
+  Object.assign(state, { scope: "old" }, snap.context);
   const s = snap.session;
   state.session = {
     ...s,
@@ -531,9 +546,9 @@ function renderResumeBanner() {
   if (!snap) return;
   const { context: c, session: s } = snap;
   const answered = Object.values(s.answers).filter(Boolean).length;
-  const name = c.figure
+  const name = (c.scope === "new" ? "NEW · " : "") + (c.figure
     ? FIGURE_NAME[c.figure]
-    : `${state.catalog.sections[c.section]}`;
+    : `${state.catalog.sections[c.section]}`);
   const when = new Date(snap.savedAt).toLocaleString(undefined, {
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   });
@@ -692,7 +707,7 @@ async function renderStats() {
       const pct = s.answered ? Math.round((s.right_n / s.answered) * 100) : 0;
       html += `<tr>
         <td>${when}</td>
-        <td>${s.section === "rw" ? "R&amp;W" : "Math"} · ${s.domain_cd && s.domain_cd.startsWith("fig:")
+        <td>${s.batch === "new" ? "NEW · " : ""}${s.section === "rw" ? "R&amp;W" : "Math"} · ${s.domain_cd && s.domain_cd.startsWith("fig:")
           ? figureSetLabel(s.domain_cd)
           : `${s.domain_cd === "all" ? "All domains" : s.domain_cd} · ${DIFF_NAME[s.difficulty] || "Mixed"}`}</td>
         <td class="num">${s.right_n}/${s.answered} <span class="acc-pill ${accClass(pct)}">${pct}%</span></td>
@@ -788,6 +803,7 @@ function wire() {
   $$("[data-section]").forEach((el) =>
     el.addEventListener("click", () => {
       state.section = el.dataset.section;
+      state.scope = el.dataset.scope || "old";
       renderDomains();
       showStep("domain");
     })
@@ -795,7 +811,12 @@ function wire() {
   $$("[data-goto]").forEach((el) =>
     el.addEventListener("click", () => {
       const target = el.dataset.goto;
-      if (target === "home") { showStep("section"); renderResumeBanner(); }
+      if (target === "home") { state.scope = "old"; showStep("section"); renderResumeBanner(); }
+      else if (target === "new") { state.scope = "new"; showStep("new"); }
+      else if (target === "sections") {
+        if (state.scope === "new") showStep("new");
+        else { showStep("section"); renderResumeBanner(); }
+      }
       else if (target === "domain") { renderDomains(); showStep("domain"); }
       else if (target === "stats") { showStep("stats"); renderStats(); }
     })

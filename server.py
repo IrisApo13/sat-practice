@@ -39,6 +39,23 @@ FIGURE_SQL = {
     "table": "stimulus LIKE '%<table%' AND stimulus NOT LIKE '%<svg%'",
     "any": "(stimulus LIKE '%<svg%' OR stimulus LIKE '%<table%')",
 }
+# The newest batch College Board released gets its own NEW section, kept apart
+# from the regular sections. Questions dated on or after NEW_BATCH_SINCE (local
+# time) belong to it. Set NEW_BATCH_LABEL to None to fold it back in.
+NEW_BATCH_LABEL = "November 2026"
+NEW_BATCH_SINCE = int(time.mktime((2026, 11, 1, 0, 0, 0, 0, 0, -1)) * 1000)
+BATCH_SQL = {
+    "new": f"created >= {NEW_BATCH_SINCE}",
+    "old": f"(created IS NULL OR created < {NEW_BATCH_SINCE})",
+}
+
+
+def batch_of(created):
+    if NEW_BATCH_LABEL and created is not None and created >= NEW_BATCH_SINCE:
+        return "new"
+    return "old"
+
+
 DOMAIN_ORDER = {
     "rw": ["INI", "CAS", "EOI", "SEC"],
     "math": ["H", "P", "Q", "S"],
@@ -131,16 +148,18 @@ def catalog(conn):
     """Every section/domain/difficulty bucket with counts and your progress."""
     seen = progress_map(conn)
     rows = conn.execute(
-        """SELECT id, section, domain_cd, domain, difficulty
+        """SELECT id, section, domain_cd, domain, difficulty, created
              FROM questions WHERE usable = 1"""
     ).fetchall()
 
     buckets = {}
     for r in rows:
-        key = (r["section"], r["domain_cd"], r["difficulty"])
+        batch = batch_of(r["created"])
+        key = (batch, r["section"], r["domain_cd"], r["difficulty"])
         b = buckets.setdefault(
             key,
             {
+                "batch": batch,
                 "section": r["section"],
                 "domain_cd": r["domain_cd"],
                 "domain": r["domain"],
@@ -160,13 +179,18 @@ def catalog(conn):
             else:
                 b["wrong"] += 1
 
-    figures = {}
+    figures = {"old": {}, "new": {}}
     for kind in ("graph", "table", "any"):
-        ids = [r[0] for r in conn.execute(
-            f"SELECT id FROM questions WHERE usable = 1 AND section = 'rw' AND {FIGURE_SQL[kind]}"
-        )]
-        wrong = sum(1 for i in ids if i in seen and not seen[i]["last_correct"])
-        figures[kind] = {"total": len(ids), "wrong": wrong}
+        for r in conn.execute(
+            f"SELECT id, created FROM questions WHERE usable = 1 AND section = 'rw' AND {FIGURE_SQL[kind]}"
+        ):
+            f = figures[batch_of(r[1])].setdefault(kind, {"total": 0, "wrong": 0})
+            f["total"] += 1
+            if r[0] in seen and not seen[r[0]]["last_correct"]:
+                f["wrong"] += 1
+    for batch in figures.values():
+        for kind in ("graph", "table", "any"):
+            batch.setdefault(kind, {"total": 0, "wrong": 0})
 
     out = []
     for b in buckets.values():
@@ -174,6 +198,7 @@ def catalog(conn):
         out.append(b)
     out.sort(
         key=lambda b: (
+            b["batch"],
             b["section"],
             DOMAIN_ORDER[b["section"]].index(b["domain_cd"]),
             "EMH".index(b["difficulty"]),
@@ -182,9 +207,12 @@ def catalog(conn):
     return out, figures
 
 
-def pick_questions(conn, section, domain_cd, difficulty, mode, limit, figure=None):
+def pick_questions(conn, section, domain_cd, difficulty, mode, limit, figure=None,
+                   batch="old"):
     where = ["usable = 1", "section = ?"]
     args = [section]
+    if NEW_BATCH_LABEL:
+        where.append(BATCH_SQL[batch])
     if domain_cd and domain_cd != "all":
         where.append("domain_cd = ?")
         args.append(domain_cd)
@@ -286,6 +314,7 @@ class Handler(BaseHTTPRequestHandler):
                     {
                         "buckets": buckets,
                         "figures": figures,
+                        "new_batch": NEW_BATCH_LABEL,
                         "sections": SECTION_NAMES,
                         "difficulties": DIFFICULTY_NAMES,
                     }
@@ -338,6 +367,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "unknown section"}, 400)
             return
         limit = max(1, min(int(p.get("count") or 10), 60))
+        batch = p.get("batch") or "old"
+        if batch not in BATCH_SQL:
+            self.send_json({"error": "unknown batch"}, 400)
+            return
         figure = p.get("figure") if section == "rw" else None
         if figure is not None and figure not in FIGURE_SQL:
             self.send_json({"error": "unknown figure type"}, 400)
@@ -352,20 +385,22 @@ class Handler(BaseHTTPRequestHandler):
                 p.get("mode") or "all",
                 limit,
                 figure,
+                batch,
             )
             if not rows:
                 self.send_json({"error": "no questions match those filters"}, 404)
                 return
             cur = conn.execute(
                 """INSERT INTO sessions
-                   (started_at, section, domain_cd, difficulty, planned)
-                   VALUES (?,?,?,?,?)""",
+                   (started_at, section, domain_cd, difficulty, planned, batch)
+                   VALUES (?,?,?,?,?,?)""",
                 (
                     int(time.time()),
                     section,
                     f"fig:{figure}:{p.get('mode') or 'all'}" if figure else p.get("domain_cd"),
                     p.get("difficulty"),
                     len(rows),
+                    batch,
                 ),
             )
             marks = {r[0] for r in conn.execute("SELECT question_id FROM marks")}
@@ -477,7 +512,7 @@ class Handler(BaseHTTPRequestHandler):
         ).fetchall()
 
         recent = conn.execute(
-            """SELECT s.id, s.started_at, s.section, s.domain_cd, s.difficulty,
+            """SELECT s.id, s.started_at, s.section, s.domain_cd, s.difficulty, s.batch,
                       COUNT(a.id)                                       AS answered,
                       SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) AS right_n
                  FROM sessions s
@@ -505,9 +540,22 @@ class Handler(BaseHTTPRequestHandler):
         }
 
 
+def migrate(conn):
+    """Bring databases from older versions up to date."""
+    qcols = {r[1] for r in conn.execute("PRAGMA table_info(questions)")}
+    if "created" not in qcols:
+        conn.execute("ALTER TABLE questions ADD COLUMN created INTEGER")
+    scols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
+    if "batch" not in scols:
+        conn.execute("ALTER TABLE sessions ADD COLUMN batch TEXT")
+    conn.commit()
+
+
 def main():
     if not DB_PATH.exists():
         sys.exit("sat.db not found -- run `python3 scrape.py` first.")
+    with db() as conn:
+        migrate(conn)
 
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}"

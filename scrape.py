@@ -121,6 +121,10 @@ def init_db(conn):
         conn.execute(
             "ALTER TABLE questions ADD COLUMN usable INTEGER NOT NULL DEFAULT 1"
         )
+    # when College Board added the question (epoch ms, from the bank listing);
+    # the app uses it to keep the newest batch in its own NEW section
+    if "created" not in cols:
+        conn.execute("ALTER TABLE questions ADD COLUMN created INTEGER")
     conn.commit()
 
 
@@ -129,8 +133,8 @@ def store(conn, meta, detail, parsed):
         """INSERT OR REPLACE INTO questions
            (id, is_legacy, section, domain_cd, domain, skill_cd, skill,
             difficulty, score_band, qtype, stimulus, stem, choices,
-            correct, rationale, raw, usable)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            correct, rationale, raw, usable, created)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             meta["_id"],
             int(meta["_legacy"]),
@@ -149,6 +153,7 @@ def store(conn, meta, detail, parsed):
             parsed["rationale"],
             json.dumps(detail),
             int(bool(parsed["correct"]) and bool(parsed["stem"])),
+            meta.get("createDate"),
         ),
     )
 
@@ -157,7 +162,7 @@ def rebuild(conn):
     """Re-derive every stored question from its saved raw payload."""
     rows = conn.execute(
         """SELECT id, is_legacy, section, domain_cd, domain, skill_cd, skill,
-                  difficulty, score_band, raw FROM questions"""
+                  difficulty, score_band, raw, created FROM questions"""
     ).fetchall()
     print(f"re-parsing {len(rows)} stored questions ...")
     for row in rows:
@@ -171,6 +176,7 @@ def rebuild(conn):
             "skill_desc": row[6],
             "difficulty": row[7],
             "score_band_range_cd": row[8],
+            "createDate": row[10],
         }
         detail = json.loads(row[9])
         parsed = (parse_legacy if meta["_legacy"] else parse_modern)(meta, detail)
@@ -315,6 +321,8 @@ def main():
         )
         targets.extend(kept)
 
+    backfill_created(conn, targets)
+
     todo = [m for m in targets if m["_id"] not in have]
     print(f"\n{len(todo)} questions to download\n")
     if not todo:
@@ -356,6 +364,15 @@ def main():
 
     summary(conn)
     return 1 if failures else 0
+
+
+def backfill_created(conn, metas):
+    """Fill in `created` for questions stored before that column existed."""
+    conn.executemany(
+        "UPDATE questions SET created = ? WHERE id = ? AND created IS NULL",
+        [(m.get("createDate"), m["_id"]) for m in metas if m.get("createDate")],
+    )
+    conn.commit()
 
 
 def download_finished(conn):

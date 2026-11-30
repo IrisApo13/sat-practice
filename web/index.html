@@ -41,11 +41,32 @@
           <span class="card-sub" id="math-sub"></span>
         </button>
       </div>
+      <button class="big-card new-card hidden" id="new-card" data-goto="new">
+        <span class="card-title">NEW questions</span>
+        <span class="card-sub" id="new-sub"></span>
+      </button>
+    </section>
+
+    <!-- the newest College Board batch, kept apart from the regular sections -->
+    <section class="step hidden" id="step-new">
+      <p class="crumb"><button class="back-link" data-goto="home">&larr; Back</button> NEW questions</p>
+      <h1>NEW questions</h1>
+      <p class="step-lede" id="new-lede"></p>
+      <div class="card-row">
+        <button class="big-card" data-section="rw" data-scope="new">
+          <span class="card-title">Reading and Writing</span>
+          <span class="card-sub" id="new-rw-sub"></span>
+        </button>
+        <button class="big-card" data-section="math" data-scope="new">
+          <span class="card-title">Math</span>
+          <span class="card-sub" id="new-math-sub"></span>
+        </button>
+      </div>
     </section>
 
     <!-- step 2: domain -->
     <section class="step hidden" id="step-domain">
-      <p class="crumb"><button class="back-link" data-goto="home">&larr; Back</button> Step 2 of 3</p>
+      <p class="crumb"><button class="back-link" data-goto="sections">&larr; Back</button> Step 2 of 3</p>
       <h1 id="domain-title"></h1>
       <div class="card-grid" id="domain-cards"></div>
     </section>
@@ -82,7 +103,7 @@
     <!-- questions with a graph or table (R&W only) -->
     <section class="step hidden" id="step-figures">
       <p class="crumb"><button class="back-link" data-goto="domain">&larr; Back</button> Step 3 of 3</p>
-      <h1>Graph and table questions</h1>
+      <h1 id="figures-title">Graph and table questions</h1>
       <p class="step-lede">Reading and Writing questions that include a graph or a table. Practice all of them, or only the ones you got wrong the last time you answered them. A missed question leaves the missed set once you get it right.</p>
       <div class="card-grid" id="figure-cards"></div>
 
